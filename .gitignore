@@ -1,0 +1,6 @@
+source/**/bin/
+source/**/obj/
+tests/bin/
+tests/obj/
+work/build/
+work/setup-smoke/

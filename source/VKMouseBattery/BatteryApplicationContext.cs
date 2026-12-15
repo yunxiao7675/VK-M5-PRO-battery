@@ -10,19 +10,16 @@ namespace VkMouseBattery
         private readonly BatteryMonitor _monitor;
         private readonly MainForm _mainForm;
         private readonly NotifyIcon _tray;
-        private readonly EventWaitHandle _showSignal;
+        private readonly string _showSignalName;
         private readonly System.Windows.Forms.Timer _showSignalTimer;
         private Icon _currentIcon;
         private bool _isExiting;
 
-        public BatteryApplicationContext(bool showPanel, EventWaitHandle showSignal)
+        public BatteryApplicationContext(bool showPanel, string showSignalName)
         {
-            _showSignal = showSignal ?? throw new ArgumentNullException("showSignal");
+            _showSignalName = showSignalName ?? throw new ArgumentNullException("showSignalName");
             _showSignalTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            _showSignalTimer.Tick += (sender, args) =>
-            {
-                if (_showSignal.WaitOne(0)) ShowPanel();
-            };
+            _showSignalTimer.Tick += CheckShowPanelSignal;
             _showSignalTimer.Start();
             string dataDirectory = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VKMouseBattery");
@@ -64,6 +61,19 @@ namespace VkMouseBattery
             _monitor.LowBattery += OnLowBattery;
             _monitor.Start();
             if (showPanel) ShowPanel();
+        }
+
+        private void CheckShowPanelSignal(object sender, EventArgs args)
+        {
+            if (_isExiting) return;
+            try
+            {
+                using (EventWaitHandle signal = EventWaitHandle.OpenExisting(_showSignalName))
+                    if (signal.WaitOne(0)) ShowPanel();
+            }
+            catch (WaitHandleCannotBeOpenedException) { }
+            catch (ObjectDisposedException) { _showSignalTimer.Stop(); }
+            catch (UnauthorizedAccessException) { }
         }
 
         private void OnSnapshotChanged(BatterySnapshot snapshot)

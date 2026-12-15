@@ -77,7 +77,7 @@ namespace VkMouseBattery
                     }
 
                     WriteStartupLog("创建应用上下文，hidden=" + startHidden, null);
-                    Application.Run(new BatteryApplicationContext(!startHidden, showSignal));
+                    Application.Run(new BatteryApplicationContext(!startHidden, ShowPanelEventName));
                     WriteStartupLog("应用消息循环已退出", null);
                 }
             }

@@ -69,9 +69,9 @@ namespace VkMouseBattery
                 BackColor = BackColor
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 16));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 130));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
@@ -91,32 +91,28 @@ namespace VkMouseBattery
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = Color.FromArgb(122, 134, 151),
                 AutoSize = true,
-                Location = new Point(2, 31)
+                Location = new Point(2, 43)
             };
             _status.Size = new Size(190, 30);
-            _status.Location = new Point(0, 8);
-            _status.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            _refreshIcon.Text = "↻";
+            _status.Location = new Point(0, 17);
+            // Positioned with the refresh button in PositionHeaderActions.
+            _refreshIcon.Text = "刷新";
             _refreshIcon.FlatStyle = FlatStyle.Flat;
             _refreshIcon.FlatAppearance.BorderSize = 1;
             _refreshIcon.FlatAppearance.BorderColor = Color.FromArgb(224, 229, 236);
             _refreshIcon.BackColor = Color.White;
             _refreshIcon.ForeColor = Color.FromArgb(101, 115, 135);
-            _refreshIcon.Font = new Font("Segoe UI Symbol", 15f);
-            _refreshIcon.Size = new Size(32, 32);
-            _refreshIcon.Location = new Point(0, 7);
-            _refreshIcon.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _refreshIcon.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            _refreshIcon.Size = new Size(62, 34);
+            _refreshIcon.Location = new Point(0, 15);
+            // Positioned with the status badge in PositionHeaderActions.
             _refreshIcon.Cursor = Cursors.Hand;
             _refreshIcon.Click += (sender, args) => _refresh.PerformClick();
             heading.Controls.Add(title);
             heading.Controls.Add(subtitle);
             heading.Controls.Add(_status);
             heading.Controls.Add(_refreshIcon);
-            heading.Resize += (sender, args) =>
-            {
-                _refreshIcon.Left = heading.ClientSize.Width - _refreshIcon.Width;
-                _status.Left = _refreshIcon.Left - 11 - _status.Width;
-            };
+            heading.Resize += (sender, args) => PositionHeaderActions(heading);
             layout.Controls.Add(heading, 0, 0);
             layout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent }, 0, 1);
 
@@ -129,27 +125,27 @@ namespace VkMouseBattery
             _batteryCaption.AutoSize = true;
             _batteryCaption.Font = new Font("Segoe UI", 9f);
             _batteryCaption.ForeColor = Color.FromArgb(137, 147, 162);
-            _batteryCaption.Location = new Point(22, 13);
+            _batteryCaption.Location = new Point(22, 11);
 
-            _percent.Font = new Font("Segoe UI", 48f, FontStyle.Bold);
+            _percent.Font = new Font("Segoe UI", 38f, FontStyle.Bold);
             _percent.ForeColor = Color.FromArgb(32, 43, 59);
             _percent.AutoSize = true;
-            _percent.Location = new Point(20, 34);
+            _percent.Location = new Point(20, 22);
 
             _percentUnit.Text = "%";
-            _percentUnit.Font = new Font("Segoe UI", 20f);
+            _percentUnit.Font = new Font("Segoe UI", 18f);
             _percentUnit.ForeColor = Color.FromArgb(100, 114, 133);
             _percentUnit.AutoSize = true;
-            _percentUnit.Location = new Point(0, 61);
+            _percentUnit.Location = new Point(0, 56);
 
-            _batteryGlyph.Location = new Point(166, 51);
+            _batteryGlyph.Location = new Point(188, 25);
             _batteryGlyph.Size = new Size(31, 18);
 
             var divider = new Panel
             {
                 BackColor = Color.FromArgb(237, 240, 244),
-                Location = new Point(255, 25),
-                Size = new Size(1, 68),
+                Location = new Point(255, 20),
+                Size = new Size(1, 90),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left
             };
 
@@ -157,12 +153,12 @@ namespace VkMouseBattery
             _device.AutoSize = true;
             _device.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             _device.ForeColor = Color.FromArgb(52, 65, 86);
-            _device.Location = new Point(282, 39);
+            _device.Location = new Point(282, 41);
 
             _updated.AutoSize = true;
             _updated.Font = new Font("Segoe UI", 8.5f);
             _updated.ForeColor = Color.FromArgb(126, 138, 154);
-            _updated.Location = new Point(282, 66);
+            _updated.Location = new Point(282, 68);
 
             batteryCard.Controls.Add(_batteryCaption);
             batteryCard.Controls.Add(_percent);
@@ -240,10 +236,19 @@ namespace VkMouseBattery
             PositionFooterActions(footer, folder);
             layout.Controls.Add(footer, 0, 5);
             Controls.Add(layout);
+            PositionHeaderActions(heading);
 
             _toolTip.SetToolTip(_startup, "开机启动仅写入当前 Windows 用户的启动项，不需要管理员权限。");
             _toolTip.SetToolTip(folder, dataDirectory);
             _toolTip.SetToolTip(_status, "设备连接状态");
+        }
+
+        private void PositionHeaderActions(Panel heading)
+        {
+            _refreshIcon.Left = heading.ClientSize.Width - _refreshIcon.Width;
+            _refreshIcon.Top = Math.Max(0, (heading.ClientSize.Height - _refreshIcon.Height) / 2);
+            _status.Left = _refreshIcon.Left - 8 - _status.Width;
+            _status.Top = Math.Max(0, (heading.ClientSize.Height - _status.Height) / 2);
         }
 
         private void PositionFooterActions(Panel footer, Button folder)

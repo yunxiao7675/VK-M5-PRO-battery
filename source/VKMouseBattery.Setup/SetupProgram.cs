@@ -108,9 +108,23 @@ namespace VkMouseBattery.Setup
             return Environment.OSVersion.Version;
         }
 
-        private static string InstallDirectory
+        private static string DefaultInstallDirectory
         {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", AppFolderName); }
+        }
+
+        private static string GetRegisteredInstallDirectory()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(UninstallKey))
+                {
+                    string value = key == null ? null : key.GetValue("InstallLocation") as string;
+                    if (!String.IsNullOrWhiteSpace(value) && Directory.Exists(value)) return Path.GetFullPath(value);
+                }
+            }
+            catch { }
+            return null;
         }
 
         private static void ExtractPayload(string target)
@@ -131,9 +145,13 @@ namespace VkMouseBattery.Setup
             }
         }
 
-        private static void Install(bool startAtLogin, bool launchAfterInstall)
+        private static void Install(bool startAtLogin, bool launchAfterInstall, string install)
         {
-            string install = InstallDirectory;
+            install = Path.GetFullPath(install.Trim());
+            string oldInstall = GetRegisteredInstallDirectory();
+            StopInstalledProcesses(oldInstall);
+            if (oldInstall != null && !String.Equals(oldInstall.TrimEnd(Path.DirectorySeparatorChar), install.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                RemoveOldInstall(oldInstall);
             Directory.CreateDirectory(install);
             string application = Path.Combine(install, "VKMouseBattery.exe");
             ExtractPayload(install);
@@ -143,6 +161,38 @@ namespace VkMouseBattery.Setup
             SetStartup(startAtLogin, application);
             if (launchAfterInstall)
                 Process.Start(new ProcessStartInfo(application) { UseShellExecute = true, WorkingDirectory = install });
+        }
+
+        private static void StopInstalledProcesses(string install)
+        {
+            if (String.IsNullOrWhiteSpace(install)) return;
+            string expected = Path.GetFullPath(Path.Combine(install, "VKMouseBattery.exe"));
+            foreach (Process process in Process.GetProcessesByName("VKMouseBattery"))
+            {
+                try
+                {
+                    string actual = process.MainModule.FileName;
+                    if (String.Equals(Path.GetFullPath(actual), expected, StringComparison.OrdinalIgnoreCase))
+                    {
+                        process.Kill();
+                        process.WaitForExit(5000);
+                    }
+                }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("无法停止旧版进程，请关闭 VK 鼠标电量监控后重试。"); }
+                finally { process.Dispose(); }
+            }
+        }
+
+        private static void RemoveOldInstall(string install)
+        {
+            string app = Path.Combine(install, "VKMouseBattery.exe");
+            string config = app + ".config";
+            string uninstaller = Path.Combine(install, "Uninstall.exe");
+            if (File.Exists(app)) File.Delete(app);
+            if (File.Exists(config)) File.Delete(config);
+            if (File.Exists(uninstaller)) File.Delete(uninstaller);
+            try { if (Directory.Exists(install) && Directory.GetFileSystemEntries(install).Length == 0) Directory.Delete(install); } catch { }
         }
 
         private static void SetStartup(bool enabled, string application)
@@ -161,7 +211,7 @@ namespace VkMouseBattery.Setup
             {
                 if (key == null) throw new InvalidOperationException("无法创建卸载信息。");
                 key.SetValue("DisplayName", DisplayName, RegistryValueKind.String);
-                key.SetValue("DisplayVersion", "1.0.0", RegistryValueKind.String);
+                key.SetValue("DisplayVersion", "1.1.0", RegistryValueKind.String);
                 key.SetValue("Publisher", "VK 鼠标电量监控", RegistryValueKind.String);
                 key.SetValue("InstallLocation", install, RegistryValueKind.String);
                 key.SetValue("DisplayIcon", Path.Combine(install, "Uninstall.exe") + ",0", RegistryValueKind.String);
@@ -211,10 +261,10 @@ namespace VkMouseBattery.Setup
         private static void BeginUninstall()
         {
             string currentDirectory = Path.GetFullPath(Path.GetDirectoryName(Application.ExecutablePath));
-            string expected = Path.GetFullPath(InstallDirectory);
-            if (!String.Equals(currentDirectory.TrimEnd(Path.DirectorySeparatorChar), expected.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+            string expected = GetRegisteredInstallDirectory();
+            if (expected == null || !String.Equals(currentDirectory.TrimEnd(Path.DirectorySeparatorChar), expected.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show("为保护文件安全，卸载程序只能清理其标准单用户安装目录。", DisplayName,
+                MessageBox.Show("卸载信息与当前程序位置不匹配，无法安全卸载。", DisplayName,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -225,7 +275,6 @@ namespace VkMouseBattery.Setup
             string install = expected;
             string uninstallExe = Path.Combine(install, "Uninstall.exe");
             DeleteRegistryValue(RunKey, RunValueName);
-            DeleteRegistryTree(UninstallKey);
             DeleteShortcuts();
             string worker = Path.Combine(Path.GetTempPath(), "VKMouseBattery-Uninstall-" + Guid.NewGuid().ToString("N") + ".exe");
             File.Copy(uninstallExe, worker, false);
@@ -237,10 +286,10 @@ namespace VkMouseBattery.Setup
         {
             if (args.Length != 3) return;
             string target = Path.GetFullPath(args[1]);
-            string expected = Path.GetFullPath(InstallDirectory);
             string self = Path.GetFullPath(Application.ExecutablePath);
-            if (!String.Equals(target.TrimEnd(Path.DirectorySeparatorChar), expected.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) return;
             if (!self.StartsWith(Path.GetTempPath(), StringComparison.OrdinalIgnoreCase)) return;
+            string registered = GetRegisteredInstallDirectory();
+            if (registered == null || !String.Equals(target.TrimEnd(Path.DirectorySeparatorChar), registered.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) return;
             Thread.Sleep(900);
             try { if (Directory.Exists(target)) Directory.Delete(target, true); }
             catch (Exception ex)
@@ -248,6 +297,7 @@ namespace VkMouseBattery.Setup
                 MessageBox.Show("卸载程序文件未能全部删除：\r\n" + ex.Message, DisplayName,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+            DeleteRegistryTree(UninstallKey);
             try { MoveFileEx(self, null, 0x4); } catch { }
         }
 
@@ -284,6 +334,7 @@ namespace VkMouseBattery.Setup
             private readonly CheckBox _launch = new CheckBox();
             private readonly Button _install = new Button();
             private readonly Label _status = new Label();
+            private readonly TextBox _installPath = new TextBox();
             private bool _busy;
 
             public InstallerForm()
@@ -315,23 +366,31 @@ namespace VkMouseBattery.Setup
                 };
                 var pathLabel = new Label
                 {
-                    Text = "安装位置：" + InstallDirectory,
-                    AutoSize = false,
-                    Size = new System.Drawing.Size(414, 36),
+                    Text = "安装位置：",
+                    AutoSize = true,
                     ForeColor = System.Drawing.Color.FromArgb(83, 95, 115),
                     Location = new System.Drawing.Point(33, 133)
+                };
+                _installPath.Text = GetRegisteredInstallDirectory() ?? DefaultInstallDirectory;
+                _installPath.Location = new System.Drawing.Point(33, 155);
+                _installPath.Size = new System.Drawing.Size(350, 24);
+                var browse = new Button { Text = "浏览…", Location = new System.Drawing.Point(390, 153), Size = new System.Drawing.Size(60, 26) };
+                browse.Click += delegate
+                {
+                    using (var dialog = new FolderBrowserDialog { Description = "选择 VK 鼠标电量监控的安装目录", SelectedPath = _installPath.Text, ShowNewFolderButton = true })
+                        if (dialog.ShowDialog(this) == DialogResult.OK) _installPath.Text = dialog.SelectedPath;
                 };
                 _startup.Text = "登录 Windows 时自动启动（推荐）";
                 _startup.Checked = true;
                 _startup.AutoSize = true;
-                _startup.Location = new System.Drawing.Point(33, 182);
+                _startup.Location = new System.Drawing.Point(33, 192);
                 _launch.Text = "安装完成后打开应用";
                 _launch.Checked = true;
                 _launch.AutoSize = true;
-                _launch.Location = new System.Drawing.Point(33, 211);
+                _launch.Location = new System.Drawing.Point(33, 221);
                 _install.Text = "安装";
                 _install.Size = new System.Drawing.Size(118, 36);
-                _install.Location = new System.Drawing.Point(330, 250);
+                _install.Location = new System.Drawing.Point(330, 260);
                 _install.FlatStyle = FlatStyle.Flat;
                 _install.FlatAppearance.BorderSize = 0;
                 _install.BackColor = System.Drawing.Color.FromArgb(43, 112, 205);
@@ -340,10 +399,12 @@ namespace VkMouseBattery.Setup
                 _install.Click += InstallClicked;
                 _status.AutoSize = true;
                 _status.ForeColor = System.Drawing.Color.FromArgb(119, 130, 148);
-                _status.Location = new System.Drawing.Point(33, 260);
+                _status.Location = new System.Drawing.Point(33, 270);
                 Controls.Add(title);
                 Controls.Add(description);
                 Controls.Add(pathLabel);
+                Controls.Add(_installPath);
+                Controls.Add(browse);
                 Controls.Add(_startup);
                 Controls.Add(_launch);
                 Controls.Add(_install);
@@ -357,10 +418,11 @@ namespace VkMouseBattery.Setup
                 _busy = true;
                 _install.Enabled = false;
                 _install.Text = "正在安装…";
-                _status.Text = "正在写入当前用户安装目录…";
+                _status.Text = "正在安装…";
                 try
                 {
-                    Install(_startup.Checked, _launch.Checked);
+                    if (String.IsNullOrWhiteSpace(_installPath.Text)) throw new InvalidOperationException("请选择安装目录。");
+                    Install(_startup.Checked, _launch.Checked, _installPath.Text);
                     _status.Text = "安装完成";
                     MessageBox.Show(this, "安装完成。\r\n\r\n可从桌面或开始菜单打开应用。", DisplayName,
                         MessageBoxButtons.OK, MessageBoxIcon.Information);

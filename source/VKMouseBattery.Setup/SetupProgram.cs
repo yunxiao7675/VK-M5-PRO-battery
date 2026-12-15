@@ -149,7 +149,7 @@ namespace VkMouseBattery.Setup
         {
             install = Path.GetFullPath(install.Trim());
             string oldInstall = GetRegisteredInstallDirectory();
-            StopInstalledProcesses(oldInstall);
+            StopInstalledProcesses();
             if (oldInstall != null && !String.Equals(oldInstall.TrimEnd(Path.DirectorySeparatorChar), install.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
                 RemoveOldInstall(oldInstall);
             Directory.CreateDirectory(install);
@@ -163,23 +163,29 @@ namespace VkMouseBattery.Setup
                 Process.Start(new ProcessStartInfo(application) { UseShellExecute = true, WorkingDirectory = install });
         }
 
-        private static void StopInstalledProcesses(string install)
+        private static void StopInstalledProcesses()
         {
-            if (String.IsNullOrWhiteSpace(install)) return;
-            string expected = Path.GetFullPath(Path.Combine(install, "VKMouseBattery.exe"));
+            // The process name is unique to this application. Avoid MainModule.FileName:
+            // Windows may deny that metadata query even when the process can be stopped.
             foreach (Process process in Process.GetProcessesByName("VKMouseBattery"))
             {
                 try
                 {
-                    string actual = process.MainModule.FileName;
-                    if (String.Equals(Path.GetFullPath(actual), expected, StringComparison.OrdinalIgnoreCase))
+                    if (!process.HasExited)
                     {
                         process.Kill();
-                        process.WaitForExit(5000);
+                        if (!process.WaitForExit(5000))
+                            throw new InvalidOperationException("旧版程序仍在运行，请关闭 VK 鼠标电量监控后重试。");
                     }
                 }
-                catch (InvalidOperationException) { }
-                catch (System.ComponentModel.Win32Exception) { throw new InvalidOperationException("无法停止旧版进程，请关闭 VK 鼠标电量监控后重试。"); }
+                catch (InvalidOperationException ex)
+                {
+                    if (ex.Message.StartsWith("旧版程序", StringComparison.Ordinal)) throw;
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    throw new InvalidOperationException("无法停止旧版进程。请关闭 VK 鼠标电量监控后重试；如果仍失败，请以与旧版程序相同的权限运行安装包。");
+                }
                 finally { process.Dispose(); }
             }
         }

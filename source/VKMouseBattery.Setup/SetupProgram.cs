@@ -16,6 +16,7 @@ namespace VkMouseBattery.Setup
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VKMouseBattery";
         private const string RunValueName = "VKMouseBattery";
+        private const string ShowPanelEventName = "Local\\VKMouseBattery.ShowPanel.";
         private const string PayloadResourceName = "VKMouseBattery.Payload.exe";
         private const string PayloadConfigResourceName = "VKMouseBattery.Payload.exe.config";
 
@@ -58,7 +59,8 @@ namespace VkMouseBattery.Setup
                     DeleteInstallWorker(args);
                     return 0;
                 }
-                if (args.Length > 0 && String.Equals(args[0], "/uninstall", StringComparison.OrdinalIgnoreCase))
+                if ((args.Length > 0 && String.Equals(args[0], "/uninstall", StringComparison.OrdinalIgnoreCase)) ||
+                    (args.Length == 0 && String.Equals(Path.GetFileName(Application.ExecutablePath), "Uninstall.exe", StringComparison.OrdinalIgnoreCase)))
                 {
                     BeginUninstall();
                     return 0;
@@ -160,13 +162,43 @@ namespace VkMouseBattery.Setup
             RegisterUninstall(install);
             SetStartup(startAtLogin, application);
             if (launchAfterInstall)
-                Process.Start(new ProcessStartInfo(application) { UseShellExecute = true, WorkingDirectory = install });
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + application + "\"")
+                    { UseShellExecute = true, WorkingDirectory = install });
         }
 
         private static void StopInstalledProcesses()
         {
-            // The process name is unique to this application. Avoid MainModule.FileName:
-            // Windows may deny that metadata query even when the process can be stopped.
+            bool shutdownRequested = false;
+            try
+            {
+                using (EventWaitHandle signal = EventWaitHandle.OpenExisting(ShowPanelEventName + Environment.UserName))
+                {
+                    signal.Set();
+                    shutdownRequested = true;
+                }
+            }
+            catch (WaitHandleCannotBeOpenedException) { }
+            catch (UnauthorizedAccessException) { }
+
+            if (shutdownRequested)
+            {
+                DateTime deadline = DateTime.UtcNow.AddSeconds(8);
+                while (DateTime.UtcNow < deadline)
+                {
+                    Process[] remaining = Process.GetProcessesByName("VKMouseBattery");
+                    bool anyRunning = false;
+                    foreach (Process process in remaining)
+                    {
+                        try { if (!process.HasExited) anyRunning = true; }
+                        catch (InvalidOperationException) { }
+                        finally { process.Dispose(); }
+                    }
+                    if (!anyRunning) return;
+                    Thread.Sleep(250);
+                }
+            }
+
+            // Compatibility fallback for pre-1.1.1 instances that do not support the shutdown signal.
             foreach (Process process in Process.GetProcessesByName("VKMouseBattery"))
             {
                 try
@@ -175,16 +207,16 @@ namespace VkMouseBattery.Setup
                     {
                         process.Kill();
                         if (!process.WaitForExit(5000))
-                            throw new InvalidOperationException("旧版程序仍在运行，请关闭 VK 鼠标电量监控后重试。");
+                            throw new InvalidOperationException("旧版程序仍在运行，请在任务管理器中结束 VKMouseBattery.exe 后重试。");
                     }
                 }
                 catch (InvalidOperationException ex)
                 {
                     if (ex.Message.StartsWith("旧版程序", StringComparison.Ordinal)) throw;
                 }
-                catch (System.ComponentModel.Win32Exception)
+                catch (System.ComponentModel.Win32Exception ex)
                 {
-                    throw new InvalidOperationException("无法停止旧版进程。请关闭 VK 鼠标电量监控后重试；如果仍失败，请以与旧版程序相同的权限运行安装包。");
+                    throw new InvalidOperationException("无法停止旧版进程（PID " + process.Id + "，Windows 错误 " + ex.NativeErrorCode + "）。请在任务管理器中结束 VKMouseBattery.exe，或以相同权限运行安装包。");
                 }
                 finally { process.Dispose(); }
             }
@@ -217,7 +249,7 @@ namespace VkMouseBattery.Setup
             {
                 if (key == null) throw new InvalidOperationException("无法创建卸载信息。");
                 key.SetValue("DisplayName", DisplayName, RegistryValueKind.String);
-                key.SetValue("DisplayVersion", "1.1.0", RegistryValueKind.String);
+                key.SetValue("DisplayVersion", "1.1.1", RegistryValueKind.String);
                 key.SetValue("Publisher", "VK 鼠标电量监控", RegistryValueKind.String);
                 key.SetValue("InstallLocation", install, RegistryValueKind.String);
                 key.SetValue("DisplayIcon", Path.Combine(install, "Uninstall.exe") + ",0", RegistryValueKind.String);

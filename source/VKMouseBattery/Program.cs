@@ -6,6 +6,11 @@ namespace VkMouseBattery
 {
     internal static class Program
     {
+        private static string ShowPanelEventName
+        {
+            get { return "Local\\VKMouseBattery.ShowPanel." + Environment.UserName; }
+        }
+
         [STAThread]
         private static void Main(string[] args)
         {
@@ -22,17 +27,22 @@ namespace VkMouseBattery
             }
 
             bool startHidden = args != null && Array.Exists(args, a => String.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
-            bool createdNew;
-            using (var mutex = new Mutex(true, "Local\\VKMouseBattery.SingleInstance." + Environment.UserName, out createdNew))
+            bool showSignalCreated;
+            using (var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowPanelEventName, out showSignalCreated))
             {
-                if (!createdNew)
+                bool createdNew;
+                using (var mutex = new Mutex(true, "Local\\VKMouseBattery.SingleInstance." + Environment.UserName, out createdNew))
                 {
-                    MessageBox.Show("VK 鼠标电量监控已经在系统托盘中运行。", "VK 鼠标电量",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
+                    if (!createdNew)
+                    {
+                        if (!showSignalCreated) showSignal.Set();
+                        else MessageBox.Show("VK 鼠标电量监控进程已启动，但当前版本无法唤醒它。请在任务栏通知区域检查隐藏图标。", "VK 鼠标电量",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
 
-                Application.Run(new BatteryApplicationContext(!startHidden));
+                    Application.Run(new BatteryApplicationContext(!startHidden, showSignal));
+                }
             }
         }
     }

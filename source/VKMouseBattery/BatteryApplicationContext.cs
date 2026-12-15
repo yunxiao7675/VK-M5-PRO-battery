@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace VkMouseBattery
@@ -9,11 +10,20 @@ namespace VkMouseBattery
         private readonly BatteryMonitor _monitor;
         private readonly MainForm _mainForm;
         private readonly NotifyIcon _tray;
+        private readonly EventWaitHandle _showSignal;
+        private readonly System.Windows.Forms.Timer _showSignalTimer;
         private Icon _currentIcon;
         private bool _isExiting;
 
-        public BatteryApplicationContext(bool showPanel)
+        public BatteryApplicationContext(bool showPanel, EventWaitHandle showSignal)
         {
+            _showSignal = showSignal ?? throw new ArgumentNullException("showSignal");
+            _showSignalTimer = new System.Windows.Forms.Timer { Interval = 250 };
+            _showSignalTimer.Tick += (sender, args) =>
+            {
+                if (_showSignal.WaitOne(0)) ShowPanel();
+            };
+            _showSignalTimer.Start();
             string dataDirectory = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VKMouseBattery");
             var history = new BatteryHistoryStore(System.IO.Path.Combine(dataDirectory, "battery-history.csv"));
@@ -107,6 +117,8 @@ namespace VkMouseBattery
         {
             if (_isExiting) return;
             _isExiting = true;
+            _showSignalTimer.Stop();
+            _showSignalTimer.Dispose();
             _monitor.SnapshotChanged -= OnSnapshotChanged;
             _monitor.LowBattery -= OnLowBattery;
             _monitor.Dispose();

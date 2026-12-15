@@ -17,6 +17,7 @@ namespace VkMouseBattery.Setup
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VKMouseBattery";
         private const string RunValueName = "VKMouseBattery";
         private const string PayloadResourceName = "VKMouseBattery.Payload.exe";
+        private const string PayloadConfigResourceName = "VKMouseBattery.Payload.exe.config";
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct RtlOsVersionInfoEx
@@ -120,6 +121,13 @@ namespace VkMouseBattery.Setup
             {
                 if (input == null) throw new InvalidOperationException("安装包中未找到应用程序文件。");
                 using (var file = new FileStream(output, FileMode.Create, FileAccess.Write, FileShare.None)) input.CopyTo(file);
+            }
+
+            string configOutput = Path.Combine(target, "VKMouseBattery.exe.config");
+            using (Stream input = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadConfigResourceName))
+            {
+                if (input == null) throw new InvalidOperationException("安装包中未找到应用程序 DPI 配置。");
+                using (var file = new FileStream(configOutput, FileMode.Create, FileAccess.Write, FileShare.None)) input.CopyTo(file);
             }
         }
 

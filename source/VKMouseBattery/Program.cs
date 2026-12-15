@@ -9,6 +9,8 @@ namespace VkMouseBattery
         [STAThread]
         private static void Main(string[] args)
         {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
             if (args != null && Array.Exists(args, a => String.Equals(a, "--probe-once", StringComparison.OrdinalIgnoreCase)))
             {
                 DeviceReading reading = new VkHidBatteryReader().Read();
@@ -30,8 +32,6 @@ namespace VkMouseBattery
                     return;
                 }
 
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new BatteryApplicationContext(!startHidden));
             }
         }

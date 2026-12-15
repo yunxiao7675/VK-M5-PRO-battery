@@ -22,7 +22,9 @@ Write-Host '== 构建应用（.NET Framework 4.7.2 x64）=='
 & $msbuild $appProject /t:Rebuild /m /nologo /v:minimal /p:Configuration=Release /p:Platform=AnyCPU "/p:OutputPath=$appOutput\"
 if ($LASTEXITCODE -ne 0) { throw "应用构建失败，MSBuild exit code $LASTEXITCODE" }
 $appExe = Join-Path $appOutput 'VKMouseBattery.exe'
+$appConfig = Join-Path $appOutput 'VKMouseBattery.exe.config'
 if (-not (Test-Path -LiteralPath $appExe)) { throw '构建未生成 VKMouseBattery.exe' }
+if (-not (Test-Path -LiteralPath $appConfig)) { throw '构建未生成 VKMouseBattery.exe.config' }
 
 Write-Host '== 构建测试程序=='
 & $msbuild $testsProject /t:Rebuild /m /nologo /v:minimal /p:Configuration=Release /p:Platform=AnyCPU "/p:OutputPath=$testOutput\"
@@ -41,7 +43,7 @@ $refs = @(
     "/reference:$referenceDirectory\System.Drawing.dll",
     "/reference:$referenceDirectory\System.Windows.Forms.dll"
 )
-$compilerArgs = @('/nologo','/target:winexe','/platform:x64','/langversion:7.3',"/out:$setupOutput","/win32manifest:$setupManifest") + $refs + @("/resource:$appExe,VKMouseBattery.Payload.exe",$setupSource)
+$compilerArgs = @('/nologo','/target:winexe','/platform:x64','/langversion:7.3',"/out:$setupOutput","/win32manifest:$setupManifest") + $refs + @("/resource:$appExe,VKMouseBattery.Payload.exe","/resource:$appConfig,VKMouseBattery.Payload.exe.config",$setupSource)
 & $compiler @compilerArgs
 if ($LASTEXITCODE -ne 0) { throw "安装包构建失败，csc exit code $LASTEXITCODE" }
 Write-Host '== 验证安装包平台检测 =='

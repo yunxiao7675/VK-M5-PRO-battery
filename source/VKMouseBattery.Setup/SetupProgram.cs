@@ -249,7 +249,7 @@ namespace VkMouseBattery.Setup
             {
                 if (key == null) throw new InvalidOperationException("无法创建卸载信息。");
                 key.SetValue("DisplayName", DisplayName, RegistryValueKind.String);
-                key.SetValue("DisplayVersion", "1.1.5", RegistryValueKind.String);
+                key.SetValue("DisplayVersion", "1.1.6", RegistryValueKind.String);
                 key.SetValue("Publisher", "VK 鼠标电量监控", RegistryValueKind.String);
                 key.SetValue("InstallLocation", install, RegistryValueKind.String);
                 key.SetValue("DisplayIcon", Path.Combine(install, "Uninstall.exe") + ",0", RegistryValueKind.String);

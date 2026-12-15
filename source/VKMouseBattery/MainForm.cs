@@ -69,7 +69,7 @@ namespace VkMouseBattery
                 BackColor = BackColor
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 16));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 130));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 14));
@@ -90,8 +90,10 @@ namespace VkMouseBattery
                 Text = "VK M5 PRO  ·  2.4G 接收器",
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = Color.FromArgb(122, 134, 151),
-                AutoSize = true,
-                Location = new Point(2, 43)
+                AutoSize = false,
+                Size = new Size(280, 24),
+                Location = new Point(2, 39),
+                TextAlign = ContentAlignment.MiddleLeft
             };
             _status.Size = new Size(190, 30);
             _status.Location = new Point(0, 17);
@@ -112,6 +114,7 @@ namespace VkMouseBattery
             heading.Controls.Add(subtitle);
             heading.Controls.Add(_status);
             heading.Controls.Add(_refreshIcon);
+            subtitle.BringToFront();
             heading.Resize += (sender, args) => PositionHeaderActions(heading);
             layout.Controls.Add(heading, 0, 0);
             layout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent }, 0, 1);

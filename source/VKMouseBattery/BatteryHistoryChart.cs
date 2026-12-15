@@ -108,16 +108,12 @@ namespace VkMouseBattery
                     return;
                 }
 
-                var markerPoints = new List<PointF>();
                 PointF? previous = null;
                 DateTimeOffset previousTime = DateTimeOffset.MinValue;
-                DateTimeOffset lastMarkerTime = DateTimeOffset.MinValue;
-                int? previousPercent = null;
                 System.Drawing.Drawing2D.GraphicsState clipState = g.Save();
                 g.SetClip(plot);
-                for (int i = 0; i < valid.Count; i++)
+                foreach (BatteryHistoryPoint point in valid)
                 {
-                    BatteryHistoryPoint point = valid[i];
                     float x = plot.Left + (float)((point.SampledAtUtc - start).TotalSeconds /
                         BatteryHistoryStore.Retention.TotalSeconds) * plot.Width;
                     float y = plot.Bottom - point.BatteryPercent.Value / 100f * plot.Height;
@@ -126,31 +122,8 @@ namespace VkMouseBattery
                     if (continuous)
                         g.DrawLine(line, previous.Value, current);
 
-                    bool startOfSegment = !continuous;
-                    bool batteryChanged = previousPercent.HasValue && point.BatteryPercent.Value != previousPercent.Value;
-                    bool dayMarker = lastMarkerTime == DateTimeOffset.MinValue ||
-                        point.SampledAtUtc - lastMarkerTime >= TimeSpan.FromHours(24);
-                    bool isLast = i == valid.Count - 1;
-                    if (startOfSegment || batteryChanged || dayMarker || isLast)
-                    {
-                        markerPoints.Add(current);
-                        lastMarkerTime = point.SampledAtUtc;
-                    }
-
                     previous = current;
                     previousTime = point.SampledAtUtc;
-                    previousPercent = point.BatteryPercent.Value;
-                }
-
-                using (var markerFill = new SolidBrush(Color.White))
-                using (var markerOutline = new Pen(LineColor, 1.35f))
-                {
-                    foreach (PointF point in markerPoints)
-                    {
-                        const float diameter = 4.6f;
-                        g.FillEllipse(markerFill, point.X - diameter / 2f, point.Y - diameter / 2f, diameter, diameter);
-                        g.DrawEllipse(markerOutline, point.X - diameter / 2f, point.Y - diameter / 2f, diameter, diameter);
-                    }
                 }
                 g.Restore(clipState);
             }

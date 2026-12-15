@@ -1,7 +1,7 @@
 # VK 鼠标电量监控
 
 - **目标**：在 Windows 任务栏系统托盘中实时显示 VK M5 PRO 鼠标电量，并提供最近 7 天历史曲线。
-- **当前阶段及状态**：v1.1.5 已更新，修正主面板标题和电量卡片的内容遮挡，扩大窄刷新按钮并改用清晰文字；保留可选安装目录、更新时退出旧版、重复启动唤出主面板和直接启动卸载。自动化测试基线为 10/10 通过；真实接收器在 2026-12-14 曾读到 **54%，在线**。
+- **当前阶段及状态**：v1.1.6 已更新，修正标题副标题被裁切，并移除历史折线图上的圆点标记；保留可选安装目录、更新时退出旧版、重复启动唤出主面板和直接启动卸载。自动化测试基线为 10/10 通过；真实接收器在 2026-12-14 曾读到 **54%，在线**。
 - **范围与权限**：仅支持 Windows 10/11 x64、VK M5 PRO 2.4G 接收器（USB `VID_374A` / `PID_A329`）；使用当前用户目录，不需要管理员权限；不修改鼠标配置，不安装新的鼠标驱动。
 - **输入来源与版本**：本机设备枚举、VK HUB 3.2.13 安装文件中的协议实现，以及 2026-12-14 的真实 HID 读取结果；协议摘要见 [`inputs/vk-protocol-notes.md`](inputs/vk-protocol-notes.md)。
 - **计划交付**：源码、自动化测试、构建脚本、使用说明、未签名单用户安装包。
@@ -12,7 +12,7 @@
 - **安装器源码**：[`source/VKMouseBattery.Setup/SetupProgram.cs`](source/VKMouseBattery.Setup/SetupProgram.cs)
 - **自动化测试**：[`tests`](tests)
 - **构建脚本**：[`build.ps1`](build.ps1)
-- **安装包**：[`outputs/VKMouseBattery-Setup-v1.1.5.exe`](outputs/VKMouseBattery-Setup-v1.1.5.exe)
+- **安装包**：[`outputs/VKMouseBattery-Setup-v1.1.6.exe`](outputs/VKMouseBattery-Setup-v1.1.6.exe)
 - **支持平台**：Windows 10/11 x64；目标框架 .NET Framework 4.7.2（Windows 11 通常已具备兼容运行时）。
 - **构建命令**：在项目目录执行 `powershell -ExecutionPolicy Bypass -File .\build.ps1`。
 - **测试命令**：构建脚本会运行全部自动化测试；真实硬件探测可在构建后执行 `work\build\tests\VKMouseBattery.Tests.exe --hardware`。
@@ -34,7 +34,7 @@
 - 2026-12-14：自动化测试 **10 通过、0 失败**，覆盖协议解析、Report ID、无效/离线状态、托盘数字、低电量提醒、历史采样/清理、忙设备保留最后有效电量。
 - 2026-12-14：真实硬件探测输出 `hardware.status=在线`、`hardware.online=True`、`hardware.battery=54`。
 - 2026-12-14：安装包提取冒烟检查通过，提取出的 payload 与构建出的应用 SHA-256 相同。
-- 2026-12-15：v1.1.5 应用和安装包编译成功，SHA-256 已记录；本轮未运行自动化测试或启动界面做运行验证。
+- 2026-12-15：v1.1.6 应用和安装包编译成功，SHA-256 已记录；本轮未运行自动化测试或启动界面做运行验证。
 - 未覆盖：未在当前会话中启动并与正在运行的 Valkyrie Driver/VK HUB 进程同时做完整交互测试；软件使用共享 HID 打开并在设备忙时重试/报状态，仍建议用户首次安装后在 VK HUB 运行与退出两种状态各复测一次。
 - 未覆盖：未在当前电脑实际安装、未修改当前用户开机启动项。
 

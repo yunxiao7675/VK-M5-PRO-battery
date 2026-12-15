@@ -420,7 +420,7 @@ namespace VkMouseBattery
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                 ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-            BackColor = Color.Transparent;
+            BackColor = Color.FromArgb(247, 248, 250);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -479,7 +479,7 @@ namespace VkMouseBattery
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                 ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
-            BackColor = Color.Transparent;
+            BackColor = Color.White;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)

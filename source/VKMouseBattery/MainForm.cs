@@ -90,10 +90,8 @@ namespace VkMouseBattery
                 Text = "VK M5 PRO  ·  2.4G 接收器",
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = Color.FromArgb(122, 134, 151),
-                AutoSize = false,
-                Size = new Size(280, 24),
-                Location = new Point(2, 39),
-                TextAlign = ContentAlignment.MiddleLeft
+                AutoSize = true,
+                Location = new Point(2, 0)
             };
             _status.Size = new Size(190, 30);
             _status.Location = new Point(0, 17);
@@ -105,7 +103,7 @@ namespace VkMouseBattery
             _refreshIcon.BackColor = Color.White;
             _refreshIcon.ForeColor = Color.FromArgb(101, 115, 135);
             _refreshIcon.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _refreshIcon.Size = new Size(62, 34);
+            _refreshIcon.Size = new Size(78, 34);
             _refreshIcon.Location = new Point(0, 15);
             // Positioned with the status badge in PositionHeaderActions.
             _refreshIcon.Cursor = Cursors.Hand;
@@ -115,7 +113,11 @@ namespace VkMouseBattery
             heading.Controls.Add(_status);
             heading.Controls.Add(_refreshIcon);
             subtitle.BringToFront();
-            heading.Resize += (sender, args) => PositionHeaderActions(heading);
+            heading.Resize += (sender, args) =>
+            {
+                PositionHeaderText(heading, title, subtitle);
+                PositionHeaderActions(heading);
+            };
             layout.Controls.Add(heading, 0, 0);
             layout.Controls.Add(new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent }, 0, 1);
 
@@ -188,7 +190,7 @@ namespace VkMouseBattery
                 Padding = Padding.Empty
             };
             chartLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            chartLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
+            chartLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
             chartLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             var chartHeader = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
@@ -198,7 +200,7 @@ namespace VkMouseBattery
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(52, 65, 86),
                 AutoSize = true,
-                Location = new Point(1, 5)
+                Location = new Point(1, 0)
             };
             _historySummary.Text = "7 天";
             _historySummary.Font = new Font("Segoe UI", 8.5f);
@@ -211,7 +213,11 @@ namespace VkMouseBattery
             chartHeader.Controls.Add(historyTitle);
             chartHeader.Controls.Add(_historySummary);
             chartHeader.Resize += (sender, args) =>
+            {
+                historyTitle.Top = Math.Max(0, (chartHeader.ClientSize.Height - historyTitle.Height) / 2);
                 _historySummary.Left = chartHeader.ClientSize.Width - _historySummary.Width;
+                _historySummary.Top = Math.Max(0, (chartHeader.ClientSize.Height - _historySummary.Height) / 2);
+            };
             chartLayout.Controls.Add(chartHeader, 0, 0);
 
             _chart.Dock = DockStyle.Fill;
@@ -239,11 +245,21 @@ namespace VkMouseBattery
             PositionFooterActions(footer, folder);
             layout.Controls.Add(footer, 0, 5);
             Controls.Add(layout);
+            PositionHeaderText(heading, title, subtitle);
             PositionHeaderActions(heading);
 
             _toolTip.SetToolTip(_startup, "开机启动仅写入当前 Windows 用户的启动项，不需要管理员权限。");
             _toolTip.SetToolTip(folder, dataDirectory);
             _toolTip.SetToolTip(_status, "设备连接状态");
+        }
+
+        private static void PositionHeaderText(Panel heading, Label title, Label subtitle)
+        {
+            int dpi = heading.DeviceDpi > 0 ? heading.DeviceDpi : 96;
+            int inset = Math.Max(1, (int)Math.Round(2f * dpi / 96f));
+            int gap = Math.Max(1, (int)Math.Round(3f * dpi / 96f));
+            title.Location = new Point(0, inset);
+            subtitle.Location = new Point(inset, title.Bottom + gap);
         }
 
         private void PositionHeaderActions(Panel heading)

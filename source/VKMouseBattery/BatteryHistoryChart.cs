@@ -34,25 +34,43 @@ namespace VkMouseBattery
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            Graphics g = e.Graphics;
+            RenderChart(e.Graphics, ClientRectangle, DeviceDpi);
+        }
+
+        internal void RenderChart(Graphics g, Rectangle bounds, int dpi)
+        {
+            float scale = dpi > 0 ? dpi / 96f : 1f;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.Clear(BackColor);
 
-            const int left = 50;
-            const int right = 14;
-            const int top = 12;
-            const int bottom = 37;
-            Rectangle plot = new Rectangle(left, top,
-                Math.Max(20, Width - left - right), Math.Max(30, Height - top - bottom));
-            DateTimeOffset end = DateTimeOffset.UtcNow;
-            DateTimeOffset start = end - BatteryHistoryStore.Retention;
+            int outerPadding = Scale(6, scale);
+            int axisGap = Scale(8, scale);
+            int textPadding = Scale(2, scale);
+            var measureFlags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
 
-            using (var grid = new Pen(GridColor, 1f))
-            using (var verticalGrid = new Pen(VerticalGridColor, 1f))
-            using (var labelFont = new Font("Segoe UI", 8.5f))
-            using (var line = new Pen(LineColor, 1.6f))
+            using (var labelFont = new Font("Segoe UI", 8.5f, FontStyle.Regular, GraphicsUnit.Point))
+            using (var grid = new Pen(GridColor, Math.Max(1f, scale)))
+            using (var verticalGrid = new Pen(VerticalGridColor, Math.Max(1f, scale)))
+            using (var line = new Pen(LineColor, 1.6f * scale))
             {
+                Size yText = MeasureText(g, "100%", labelFont, measureFlags, textPadding);
+                string[] dayLabels = { "7 天前", "6 天前", "4 天前", "2 天前", "现在" };
+                Size[] dayLabelSizes = dayLabels
+                    .Select(label => MeasureText(g, label, labelFont, measureFlags, textPadding))
+                    .ToArray();
+                int xLabelHeight = dayLabelSizes.Max(size => size.Height);
+
+                int leftMargin = outerPadding + yText.Width + axisGap;
+                int topMargin = outerPadding + (yText.Height + 1) / 2;
+                int rightMargin = outerPadding;
+                int bottomMargin = outerPadding + axisGap + xLabelHeight;
+                int plotWidth = Math.Max(1, bounds.Width - leftMargin - rightMargin);
+                int plotHeight = Math.Max(1, bounds.Height - topMargin - bottomMargin);
+                var plot = new Rectangle(bounds.Left + leftMargin, bounds.Top + topMargin, plotWidth, plotHeight);
+
+                DateTimeOffset end = DateTimeOffset.UtcNow;
+                DateTimeOffset start = end - BatteryHistoryStore.Retention;
                 line.StartCap = LineCap.Round;
                 line.EndCap = LineCap.Round;
                 line.LineJoin = LineJoin.Round;
@@ -61,37 +79,26 @@ namespace VkMouseBattery
                 {
                     float y = plot.Bottom - (percent / 100f) * plot.Height;
                     g.DrawLine(grid, plot.Left, y, plot.Right, y);
-                    TextRenderer.DrawText(g, percent + "%", labelFont,
-                        new Rectangle(0, (int)y - 8, left - 10, 16), TextColor,
-                        TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    int labelTop = (int)Math.Round(y - yText.Height / 2f);
+                    var labelBounds = new Rectangle(bounds.Left + outerPadding, labelTop, yText.Width, yText.Height);
+                    TextRenderer.DrawText(g, percent + "%", labelFont, labelBounds, TextColor,
+                        TextFormatFlags.Right | TextFormatFlags.VerticalCenter | measureFlags);
                 }
 
                 int[] dayMarks = { 0, 1, 3, 5, 7 };
                 for (int i = 0; i < dayMarks.Length; i++)
                 {
-                    int day = dayMarks[i];
-                    float x = plot.Left + plot.Width * day / 7f;
+                    float x = plot.Left + plot.Width * dayMarks[i] / 7f;
                     g.DrawLine(verticalGrid, x, plot.Top, x, plot.Bottom);
-                    string label = day == 7 ? "现在" : (7 - day) + " 天前";
-                    Rectangle labelBounds;
-                    TextFormatFlags labelFlags;
-                    if (i == 0)
-                    {
-                        labelBounds = new Rectangle((int)x, plot.Bottom + 7, 62, 18);
-                        labelFlags = TextFormatFlags.Left;
-                    }
-                    else if (i == dayMarks.Length - 1)
-                    {
-                        labelBounds = new Rectangle((int)x - 62, plot.Bottom + 7, 62, 18);
-                        labelFlags = TextFormatFlags.Right;
-                    }
-                    else
-                    {
-                        labelBounds = new Rectangle((int)x - 31, plot.Bottom + 7, 62, 18);
-                        labelFlags = TextFormatFlags.HorizontalCenter;
-                    }
-                    TextRenderer.DrawText(g, label, labelFont, labelBounds, TextColor,
-                        labelFlags | TextFormatFlags.NoPadding);
+                    int labelWidth = dayLabelSizes[i].Width;
+                    int labelLeft = i == 0 ? (int)Math.Round(x) :
+                        i == dayMarks.Length - 1 ? (int)Math.Round(x) - labelWidth :
+                        (int)Math.Round(x - labelWidth / 2f);
+                    var labelBounds = new Rectangle(labelLeft, plot.Bottom + axisGap, labelWidth, dayLabelSizes[i].Height);
+                    TextFormatFlags alignment = i == 0 ? TextFormatFlags.Left :
+                        i == dayMarks.Length - 1 ? TextFormatFlags.Right : TextFormatFlags.HorizontalCenter;
+                    TextRenderer.DrawText(g, dayLabels[i], labelFont, labelBounds, TextColor,
+                        alignment | TextFormatFlags.VerticalCenter | measureFlags);
                 }
 
                 List<BatteryHistoryPoint> valid = _points
@@ -102,31 +109,53 @@ namespace VkMouseBattery
                 if (valid.Count == 0)
                 {
                     const string empty = "暂时没有可绘制的电量记录";
-                    Size size = TextRenderer.MeasureText(g, empty, labelFont);
-                    TextRenderer.DrawText(g, empty, labelFont,
-                        new Point(plot.Left + (plot.Width - size.Width) / 2, plot.Top + plot.Height / 2 - 10), TextColor);
+                    Size emptySize = MeasureText(g, empty, labelFont, measureFlags, textPadding);
+                    var emptyBounds = new Rectangle(
+                        plot.Left + (plot.Width - emptySize.Width) / 2,
+                        plot.Top + (plot.Height - emptySize.Height) / 2,
+                        emptySize.Width,
+                        emptySize.Height);
+                    TextRenderer.DrawText(g, empty, labelFont, emptyBounds, TextColor,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | measureFlags);
                     return;
                 }
 
                 PointF? previous = null;
                 DateTimeOffset previousTime = DateTimeOffset.MinValue;
-                System.Drawing.Drawing2D.GraphicsState clipState = g.Save();
-                g.SetClip(plot);
-                foreach (BatteryHistoryPoint point in valid)
+                GraphicsState clipState = g.Save();
+                try
                 {
-                    float x = plot.Left + (float)((point.SampledAtUtc - start).TotalSeconds /
-                        BatteryHistoryStore.Retention.TotalSeconds) * plot.Width;
-                    float y = plot.Bottom - point.BatteryPercent.Value / 100f * plot.Height;
-                    var current = new PointF(x, y);
-                    bool continuous = previous.HasValue && point.SampledAtUtc - previousTime <= TimeSpan.FromMinutes(5);
-                    if (continuous)
-                        g.DrawLine(line, previous.Value, current);
+                    g.SetClip(plot);
+                    foreach (BatteryHistoryPoint point in valid)
+                    {
+                        float x = plot.Left + (float)((point.SampledAtUtc - start).TotalSeconds /
+                            BatteryHistoryStore.Retention.TotalSeconds) * plot.Width;
+                        float y = plot.Bottom - point.BatteryPercent.Value / 100f * plot.Height;
+                        var current = new PointF(x, y);
+                        bool continuous = previous.HasValue && point.SampledAtUtc - previousTime <= TimeSpan.FromMinutes(5);
+                        if (continuous)
+                            g.DrawLine(line, previous.Value, current);
 
-                    previous = current;
-                    previousTime = point.SampledAtUtc;
+                        previous = current;
+                        previousTime = point.SampledAtUtc;
+                    }
                 }
-                g.Restore(clipState);
+                finally
+                {
+                    g.Restore(clipState);
+                }
             }
+        }
+
+        private static Size MeasureText(Graphics g, string text, Font font, TextFormatFlags flags, int padding)
+        {
+            Size measured = TextRenderer.MeasureText(g, text, font, Size.Empty, flags);
+            return new Size(measured.Width + padding * 2, measured.Height + padding * 2);
+        }
+
+        private static int Scale(int value, float scale)
+        {
+            return Math.Max(1, (int)Math.Round(value * scale, MidpointRounding.AwayFromZero));
         }
     }
 }
